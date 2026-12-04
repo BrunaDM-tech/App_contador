@@ -39,8 +39,13 @@ Alguns pontos do projeto que exigiram mais do que "só fazer funcionar":
   resolução de caminho de arquivos estáticos em runtime (`sys._MEIPASS`), já que
   uma aplicação empacotada roda a partir de uma pasta temporária diferente de onde
   o código-fonte está.
-- **Ícone customizado** — contornando uma limitação do Tkinter no Windows para
-  carregar `.ico`, usando `PhotoImage`/`iconphoto` no lugar de `iconbitmap`.
+- **Ícone nítido em qualquer escala de tela** — o app se declara "DPI aware"
+  para o Windows não esticar (e borrar) a janela em escalas como 125% ou 150%.
+  O `.ico` traz vários tamanhos (16 a 256px), e o ícone da bandeja é carregado
+  no tamanho exato que o sistema pede, em vez de ser reduzido pelo Windows.
+- **Ícone próprio na barra de tarefas** — com um `AppUserModelID` definido, o
+  Windows não agrupa a janela com o `python.exe` (o que mostraria o ícone do
+  Python ao rodar pelo código-fonte).
 - **Execução em segundo plano** — usando `pystray` para o ícone de bandeja
   (rodando em thread separada, já que sua API é bloqueante) e interceptando
   o fechamento da janela (`WM_DELETE_WINDOW`) para escondê-la em vez de
@@ -125,8 +130,8 @@ app_contador/
 ├── countdown_logic.py       # Lógica de cálculo do tempo restante
 ├── app_state.py             # Salva/carrega a contagem entre execuções (%APPDATA%)
 ├── windows_startup.py       # Registra/remove o app da inicialização do Windows
-├── relogio.ico               # Ícone do executável e para o build
-├── relogio.png                # Ícone da janela em tempo de execução
+├── relogio.ico              # Ícone do executável, da janela e da bandeja (Windows)
+├── relogio.png              # Imagem original do ícone (usada fora do Windows)
 ├── ContadorRegressivo.spec  # Configuração de build do PyInstaller
 └── requirements.txt
 ```

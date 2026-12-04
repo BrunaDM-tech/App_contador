@@ -38,13 +38,22 @@ class CountdownGUI:
     def __init__(self, root):
         self.root = root
         self.root.title("Contador Regressivo")
-        self.root.geometry("530x320")
+        # Com o app "DPI aware" as fontes crescem junto com a escala do
+        # Windows (125%, 150%...), então o tamanho da janela acompanha.
+        scale = self.root.winfo_fpixels("1i") / 96
+        self.root.geometry(f"{round(530 * scale)}x{round(320 * scale)}")
         self.root.resizable(False, False)
 
         # Window icon (relogio.png must be in the same folder as the script/.exe)
+        # No Windows, o .ico (com vários tamanhos) é o mais confiável para
+        # a barra de tarefas; o PNG fica como reserva.
+        # (iconphoto sobrescreveria o .ico, então só é usado fora do Windows.)
         try:
-            self.icon_image = tk.PhotoImage(file=resource_path("relogio.png"))
-            self.root.iconphoto(False, self.icon_image)
+            if sys.platform == "win32":
+                self.root.iconbitmap(default=resource_path("relogio.ico"))
+            else:
+                self.icon_image = tk.PhotoImage(file=resource_path("relogio.png"))
+                self.root.iconphoto(True, self.icon_image)
         except tk.TclError:
             pass
 
@@ -255,10 +264,52 @@ class CountdownGUI:
             menu,
         )
 
+        if sys.platform == "win32":
+            self._use_sharp_tray_icon()
+
         threading.Thread(
             target=self.tray_icon.run,
             daemon=True,
         ).start()
+
+    def _use_sharp_tray_icon(self):
+        """
+        O pystray carrega o ícone no tamanho "grande" (ex.: 40px) e o Windows
+        reduz para a bandeja (ex.: 20px), o que deixa a imagem borrada.
+        Aqui o ícone é carregado do .ico já no tamanho exato da bandeja.
+        """
+        import ctypes
+
+        ico_path = resource_path("relogio.ico")
+        if not os.path.exists(ico_path):
+            return
+
+        user32 = ctypes.windll.user32
+        user32.LoadImageW.restype = ctypes.c_void_p
+        user32.LoadImageW.argtypes = [
+            ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_uint,
+            ctypes.c_int, ctypes.c_int, ctypes.c_uint,
+        ]
+        IMAGE_ICON, LR_LOADFROMFILE = 1, 0x10
+        SM_CXSMICON, SM_CYSMICON = 49, 50
+
+        icon = self.tray_icon
+
+        def load_icon_handle():
+            if icon._icon_handle:
+                return
+            handle = user32.LoadImageW(
+                None, ico_path, IMAGE_ICON,
+                user32.GetSystemMetrics(SM_CXSMICON),
+                user32.GetSystemMetrics(SM_CYSMICON),
+                LR_LOADFROMFILE,
+            )
+            if handle:
+                icon._icon_handle = handle
+            else:
+                type(icon)._assert_icon_handle(icon)
+
+        icon._assert_icon_handle = load_icon_handle
 
     def minimize_to_tray(self):
         self.root.withdraw()
@@ -416,6 +467,28 @@ class CountdownGUI:
 
 
 if __name__ == "__main__":
+    # Sem isso, rodando via "python countdown_gui.py" o Windows agrupa a janela
+    # com o python.exe e mostra o ícone do Python na barra de tarefas.
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+                "ContadorRegressivo"
+            )
+        except (AttributeError, OSError):
+            pass
+
+        # Avisa o Windows que o app lida com a escala da tela (125%, 150%...).
+        # Sem isso, o Windows estica a janela inteira e tudo fica borrado,
+        # inclusive os ícones.
+        try:
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        except (AttributeError, OSError):
+            try:
+                ctypes.windll.user32.SetProcessDPIAware()
+            except (AttributeError, OSError):
+                pass
+
     root = tk.Tk()
     app = CountdownGUI(root)
     root.mainloop()
