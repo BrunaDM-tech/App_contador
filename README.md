@@ -125,7 +125,7 @@ O executável final fica em `dist/ContadorRegressivo.exe`.
 ## Estrutura do projeto
 
 ```
-app_contador/
+App_contador/
 ├── countdown_gui.py         # Interface gráfica (Tkinter), bandeja e orquestração geral
 ├── countdown_logic.py       # Lógica de cálculo do tempo restante
 ├── app_state.py             # Salva/carrega a contagem entre execuções (%APPDATA%)
